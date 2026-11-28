@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Webradio S/PDIF</title>
+<style>
+  :root {
+    --bg: #12131a;
+    --card: #1b1d27;
+    --card2: #232633;
+    --line: #2e3242;
+    --txt: #e9eaf1;
+    --dim: #9aa0b5;
+    --accent: #ffb454;
+    --accent2: #ff8a3d;
+    --ok: #4ade80;
+    --err: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 14px 40px;
+    background: radial-gradient(1200px 600px at 50% -10%, #1e2130 0%, var(--bg) 60%);
+    color: var(--txt);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 17px; font-weight: 650; margin: 0 0 2px; letter-spacing: .2px; }
+  h1 span { color: var(--accent); }
+  .sub { color: var(--dim); font-size: 12px; margin-bottom: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .now { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .station { font-size: 20px; font-weight: 650; }
+  .track { color: var(--accent); font-size: 13px; margin-top: 3px; min-height: 18px;
+           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { font-size: 11px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line);
+           color: var(--dim); white-space: nowrap; text-transform: uppercase; letter-spacing: .6px; }
+  .badge.playing { color: var(--ok); border-color: #2c5136; background: #16261b; }
+  .badge.error { color: var(--err); border-color: #5a2b2b; background: #2a1717; }
+  .badge.buffering, .badge.connecting { color: var(--accent); border-color: #5a4527; background: #2a2113; }
+  .ctrls { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 18px 0 6px; }
+  button {
+    background: var(--card2); color: var(--txt); border: 1px solid var(--line);
+    border-radius: 12px; padding: 10px 14px; font: inherit; font-size: 14px; cursor: pointer;
+  }
+  button:hover { border-color: #414760; }
+  button:active { transform: translateY(1px); }
+  .round { width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; font-size: 24px; }
+  .round.play { background: linear-gradient(160deg, var(--accent), var(--accent2)); color: #221604;
+                border: none; font-weight: 700; }
+  .mono { font-variant-numeric: tabular-nums; }
+  .meter { height: 6px; background: #0d0e14; border-radius: 6px; overflow: hidden; margin-top: 12px; }
+  .meter > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent2), var(--accent)); transition: width .3s; }
+  .meta { display: flex; justify-content: space-between; color: var(--dim); font-size: 12px; margin-top: 6px; }
+  .vol { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+  input[type=range] { flex: 1; accent-color: var(--accent); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li.st {
+    display: flex; align-items: center; gap: 10px; padding: 10px 10px;
+    border-radius: 12px; border: 1px solid transparent;
+  }
+  li.st:hover { background: var(--card2); border-color: var(--line); }
+  li.st .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  li.st.active .nm { color: var(--accent); font-weight: 600; }
+  li.st .mini { background: none; border: none; color: var(--dim); padding: 4px 6px; font-size: 15px; }
+  li.st .mini:hover { color: var(--txt); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  input[type=text], input[type=password] {
+    width: 100%; background: #0f1017; color: var(--txt); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 14px;
+  }
+  input:focus { outline: none; border-color: var(--accent); }
+  label { display: block; font-size: 12px; color: var(--dim); margin: 0 0 5px 2px; }
+  .muted { color: var(--dim); font-size: 12px; }
+  details summary { cursor: pointer; color: var(--dim); font-size: 13px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+    background: #2a2e3f; border: 1px solid var(--line); color: var(--txt);
+    padding: 10px 16px; border-radius: 12px; font-size: 13px; opacity: 0;
+    transition: opacity .25s; pointer-events: none; max-width: 90vw;
+  }
+  .toast.show { opacity: 1; }
+  .sep { height: 1px; background: var(--line); margin: 14px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Webradio <span>S/PDIF</span></h1>
+  <div class="sub" id="sub">connexion…</div>
+
+  <div class="card">
+    <div class="now">
+      <div style="min-width:0">
+        <div class="station" id="station">Aucune station</div>
+        <div class="track" id="track"></div>
+      </div>
+      <div class="badge" id="badge">arrêt</div>
+    </div>
+
+    <div class="ctrls">
+      <button class="round" id="prev" title="Station précédente">⏮</button>
+      <button class="round play" id="play" title="Lecture / pause">▶</button>
+      <button class="round" id="next" title="Station suivante">⏭</button>
+    </div>
+
+    <div class="meter"><div id="bufbar"></div></div>
+    <div class="meta">
+      <span id="fmt" class="mono">—</span>
+      <span id="stats" class="mono"></span>
+    </div>
+
+    <div class="vol">
+      <span class="muted">Volume</span>
+      <input type="range" id="vol" min="0" max="100" step="1" value="70">
+      <span class="mono muted" id="volv" style="width:32px;text-align:right">70</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <strong style="font-size:14px">Stations</strong>
+      <span class="muted" id="count"></span>
+    </div>
+    <ul id="list"></ul>
+
+    <div class="sep"></div>
+    <details>
+      <summary>Ajouter une webradio</summary>
+      <div style="margin-top:12px">
+        <div class="grid">
+          <div><label>Nom</label><input type="text" id="new-name" placeholder="Radio Nova"></div>
+          <div><label>URL du flux</label><input type="text" id="new-url" placeholder="http://…/stream.mp3"></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button id="add">Ajouter</button>
+          <span class="muted">MP3 (un .m3u ou .pls est résolu automatiquement)</span>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Réseau WiFi</summary>
+      <div style="margin-top:12px">
+        <div class="muted" id="wifistate"></div>
+        <div class="grid" style="margin-top:10px">
+          <div><label>Réseau</label><input type="text" id="ssid" placeholder="SSID"></div>
+          <div><label>Mot de passe</label><input type="password" id="pass" placeholder="••••••••"></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button id="scan">Voir les réseaux</button>
+          <button id="savewifi">Enregistrer</button>
+        </div>
+        <div class="muted" id="scanres" style="margin-top:8px"></div>
+      </div>
+    </details>
+  </div>
+
+  <div class="muted" style="text-align:center" id="foot"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let stations = [];
+let lastState = null;
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+async function api(path, body) {
+  const opts = body === undefined ? {} : {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  };
+  const r = await fetch(path, opts);
+  let data = null;
+  try { data = await r.json(); } catch (e) { /* empty body */ }
+  if (!r.ok || (data && data.ok === false)) {
+    throw new Error((data && data.error) || ('HTTP ' + r.status));
+  }
+  return data;
+}
+
+const stateLabel = {
+  playing: 'en lecture', buffering: 'tampon', connecting: 'connexion',
+  stopped: 'arrêt', error: 'erreur'
+};
+
+function render(state) {
+  lastState = state;
+  const p = state.player, w = state.wifi;
+  $('station').textContent = p.station_name || 'Aucune station';
+  $('track').textContent = p.now_playing || (p.error || '');
+  const b = $('badge');
+  b.textContent = stateLabel[p.state] || p.state;
+  b.className = 'badge ' + (p.state === 'playing' ? 'playing' : p.state);
+  $('play').textContent = (p.state === 'playing' || p.state === 'buffering' || p.state === 'connecting') ? '⏸' : '▶';
+
+  const playing = p.sample_rate > 0;
+  $('fmt').textContent = playing
+    ? (p.sample_rate / 1000).toFixed(1) + ' kHz · ' + (p.channels > 1 ? 'stéréo' : 'mono') +
+      (p.bitrate_kbps ? ' · ' + p.bitrate_kbps + ' kb/s' : '') + ' · S/PDIF ' + state.spdif_gpio
+    : 'sortie muette';
+  $('stats').textContent = playing || p.underruns
+    ? 'tampon ' + p.buffer_pct + '% · coupures ' + p.underruns + ' · reconn. ' + p.reconnects
+    : '';
+  $('bufbar').style.width = Math.max(0, Math.min(100, p.buffer_pct)) + '%';
+
+  if (document.activeElement !== $('vol')) {
+    $('vol').value = state.volume;
+  }
+  $('volv').textContent = state.volume;
+
+  const signal = w.rssi ? (w.rssi + ' dBm') : '';
+  $('sub').textContent = w.state === 'ap'
+    ? 'mode configuration · http://' + (w.ip || '192.168.4.1')
+    : (w.state === 'connected'
+        ? (w.ssid + ' · ' + w.ip + (signal ? ' · ' + signal : ''))
+        : (w.state === 'connecting' ? 'connexion à ' + (w.ssid || '…') : 'WiFi inactif'));
+  $('wifistate').textContent = w.state === 'connected'
+    ? 'Connecté à ' + w.ssid + ' (' + signal + ') — IP ' + w.ip
+    : (w.state === 'ap' ? 'Point d\'accès de configuration : http://192.168.4.1' : 'Non connecté');
+  $('foot').textContent = 'v' + state.version + ' · PSRAM ' + (state.psram_kb || 0) +
+    ' Ko libres · ' + Math.round(state.uptime_s / 60) + ' min';
+
+  document.querySelectorAll('li.st').forEach((li) => {
+    li.classList.toggle('active', Number(li.dataset.id) === p.station_id);
+  });
+}
+
+function renderStations() {
+  const ul = $('list');
+  ul.innerHTML = '';
+  $('count').textContent = stations.length + ' / 32';
+  if (!stations.length) {
+    ul.innerHTML = '<li class="muted" style="padding:10px">Aucune station enregistrée.</li>';
+    return;
+  }
+  stations.forEach((s, i) => {
+    const li = document.createElement('li');
+    li.className = 'st';
+    li.dataset.id = s.id;
+    li.innerHTML = `
+      <button class="mini" data-act="play" title="Écouter">▶</button>
+      <span class="nm">${escapeHtml(s.name)}</span>
+      <button class="mini" data-act="up" title="Monter" ${i === 0 ? 'disabled' : ''}>↑</button>
+      <button class="mini" data-act="down" title="Descendre" ${i === stations.length - 1 ? 'disabled' : ''}>↓</button>
+      <button class="mini" data-act="del" title="Supprimer">✕</button>`;
+    li.addEventListener('click', (ev) => {
+      const act = ev.target.dataset && ev.target.dataset.act;
+      if (!act) return;
+      ev.preventDefault();
+      onStationAction(act, s);
+    });
+    ul.appendChild(li);
+  });
+  if (lastState) render(lastState);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+async function onStationAction(act, s) {
+  try {
+    if (act === 'play') await api('/api/play', { id: s.id });
+    if (act === 'del') {
+      if (!confirm('Supprimer « ' + s.name + ' » ?')) return;
+      await api('/api/stations/delete', { id: s.id });
+    }
+    if (act === 'up') await api('/api/stations/move', { id: s.id, delta: -1 });
+    if (act === 'down') await api('/api/stations/move', { id: s.id, delta: 1 });
+    await loadStations();
+    await poll();
+  } catch (e) { toast(e.message); }
+}
+
+async function loadStations() {
+  try {
+    const data = await api('/api/stations');
+    stations = data.stations || [];
+    renderStations();
+  } catch (e) { toast('liste : ' + e.message); }
+}
+
+async function poll() {
+  try {
+    render(await api('/api/state'));
+  } catch (e) { $('sub').textContent = 'hors ligne'; }
+}
+
+$('play').onclick = async () => {
+  try {
+    if (lastState && lastState.player.state !== 'stopped' && lastState.player.state !== 'error') {
+      await api('/api/stop', {});
+    } else if (lastState && lastState.player.station_id) {
+      await api('/api/play', { id: lastState.player.station_id });
+    } else if (stations.length) {
+      await api('/api/play', { id: stations[0].id });
+    }
+    await poll();
+  } catch (e) { toast(e.message); }
+};
+$('next').onclick = async () => { try { await api('/api/next', { delta: 1 }); await poll(); } catch (e) { toast(e.message); } };
+$('prev').onclick = async () => { try { await api('/api/next', { delta: -1 }); await poll(); } catch (e) { toast(e.message); } };
+
+let volTimer = null;
+$('vol').oninput = (e) => {
+  const v = Number(e.target.value);
+  $('volv').textContent = v;
+  clearTimeout(volTimer);
+  volTimer = setTimeout(async () => {
+    try { await api('/api/volume', { volume: v }); } catch (err) { toast(err.message); }
+  }, 180);
+};
+
+$('add').onclick = async () => {
+  const name = $('new-name').value.trim();
+  const url = $('new-url').value.trim();
+  if (!url) { toast('URL requise'); return; }
+  try {
+    await api('/api/stations', { name, url });
+    $('new-name').value = '';
+    $('new-url').value = '';
+    toast('Station ajoutée');
+    await loadStations();
+  } catch (e) { toast(e.message); }
+};
+
+$('scan').onclick = async () => {
+  $('scanres').textContent = 'recherche…';
+  try {
+    const d = await api('/api/scan');
+    $('scanres').innerHTML = (d.ssids || []).map((s) =>
+      '<a href="#" data-ssid="' + escapeHtml(s) + '" style="color:var(--accent);margin-right:10px">' +
+      escapeHtml(s) + '</a>').join('') || 'aucun réseau';
+    $('scanres').querySelectorAll('a').forEach((a) => {
+      a.onclick = (ev) => { ev.preventDefault(); $('ssid').value = a.dataset.ssid; };
+    });
+  } catch (e) { $('scanres').textContent = e.message; }
+};
+
+$('savewifi').onclick = async () => {
+  const ssid = $('ssid').value.trim();
+  const password = $('pass').value;
+  if (!ssid) { toast('SSID requis'); return; }
+  try {
+    await api('/api/wifi', { ssid, password });
+    toast('Enregistré, connexion en cours…');
+  } catch (e) { toast(e.message); }
+};
+
+loadStations();
+poll();
+setInterval(poll, 2000);
+</script>
+</body>
+</html>

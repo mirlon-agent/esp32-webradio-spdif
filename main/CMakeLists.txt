@@ -1,0 +1,31 @@
+idf_component_register(
+    SRCS
+        "app_main.c"
+        "settings.c"
+        "stations.c"
+        "wifi.c"
+        "http_stream.c"
+        "stream_meta.c"
+        "mp3_dec.c"
+        "spdif_bmc.c"
+        "spdif_out.c"
+        "player.c"
+        "buttons.c"
+        "web_server.c"
+    INCLUDE_DIRS "."
+    EMBED_TXTFILES "www/index.html"
+    REQUIRES
+        nvs_flash
+        esp_wifi
+        esp_event
+        esp_netif
+        esp_http_client
+        esp_http_server
+        esp_driver_i2s
+        esp_driver_gpio
+        esp_timer
+        json
+        spi_flash
+        mbedtls
+        app_update
+)

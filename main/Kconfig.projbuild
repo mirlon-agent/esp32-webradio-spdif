@@ -1,0 +1,66 @@
+menu "WebRadio S/PDIF"
+
+    config WEBRADIO_SPDIF_GPIO
+        int "GPIO driving the S/PDIF coax output"
+        range 0 48
+        default 4
+        help
+            One GPIO carries the whole IEC 60958 bitstream (5.6 MHz cell rate).
+            See docs/hardware.md for the passive driver circuit that turns this
+            pin into a proper 75 ohm coax S/PDIF output.
+
+    config WEBRADIO_BUTTONS
+        bool "Enable the three physical buttons"
+        default y
+
+    config WEBRADIO_BTN_PREV_GPIO
+        depends on WEBRADIO_BUTTONS
+        int "Previous station button GPIO (active low)"
+        default 5
+
+    config WEBRADIO_BTN_PLAY_GPIO
+        depends on WEBRADIO_BUTTONS
+        int "Play/pause button GPIO (active low)"
+        default 6
+
+    config WEBRADIO_BTN_NEXT_GPIO
+        depends on WEBRADIO_BUTTONS
+        int "Next station button GPIO (active low)"
+        default 7
+
+    config WEBRADIO_AP_SSID
+        string "Setup access point SSID"
+        default "WebRadio-Setup"
+
+    config WEBRADIO_AP_PASSWORD
+        string "Setup access point password (leave empty for an open AP)"
+        default ""
+
+    config WEBRADIO_PCM_BUFFER_KB
+        int "PCM jitter buffer size (KiB)"
+        range 32 2048
+        default 256
+        help
+            Decoded audio waiting to be sent on the wire. 176 KiB/s at
+            44.1 kHz stereo 16 bit, so 256 KiB is ~1.5 s of jitter tolerance.
+            Placed in PSRAM when available.
+
+    config WEBRADIO_STREAM_BUFFER_KB
+        int "Compressed stream buffer size (KiB)"
+        range 8 256
+        default 32
+        help
+            Raw MP3 bytes buffered between the network and the decoder.
+
+    config WEBRADIO_MDNS
+        bool "Advertise webradio.local with mDNS"
+        default y
+
+    config WEBRADIO_HTTP_TLS
+        bool "Allow https:// streams (TLS)"
+        default y
+        help
+            Costs ~70 KiB of heap per connection. Prefer plain http:// stream
+            URLs when the station offers both.
+
+endmenu

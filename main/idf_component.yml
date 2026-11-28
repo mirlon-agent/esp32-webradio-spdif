@@ -1,0 +1,4 @@
+dependencies:
+  idf: ">=5.2"
+  chmorgan/esp-libhelix-mp3: "^1.0.3"
+  espressif/mdns: "^1.8"

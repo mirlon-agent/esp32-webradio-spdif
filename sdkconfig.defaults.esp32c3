@@ -1,0 +1,10 @@
+# ESP32-C3: no PSRAM (the chip has no PSRAM interface), 4 MiB of flash.
+# If your C3 board really carries 16 MiB of flash, also set
+#   CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+#   CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_16mb.csv"
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_4mb.csv"
+
+# 400 KiB of internal SRAM: keep both jitter buffers modest.
+CONFIG_WEBRADIO_PCM_BUFFER_KB=64
+CONFIG_WEBRADIO_STREAM_BUFFER_KB=16

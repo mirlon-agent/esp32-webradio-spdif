@@ -1,0 +1,43 @@
+# Dépannage
+
+## La carte redémarre en boucle
+- Module à PSRAM **quad** (N8R2, N16R2) flashé avec le profil octal :
+  `CONFIG_SPIRAM_MODE_QUAD=y`, `CONFIG_SPIRAM_MODE_OCT=n`.
+- Module 4 Mo flash mais partitions 16 Mo (ou l'inverse) : vérifier
+  `CONFIG_ESPTOOLPY_FLASHSIZE_*` et `CONFIG_PARTITION_TABLE_CUSTOM_FILENAME`.
+- `erase-flash` puis reflasher : une NVS corrompue d'un firmware précédent
+  bloque le démarrage.
+
+## Aucun son, le DAC ne verrouille pas
+1. Vérifier le circuit : 330 Ω en série, 75 Ω vers la masse **après** le 100 nF,
+   masse du RCA reliée au GND de la carte.
+2. Vérifier que le GPIO choisi sort bien quelque chose (oscilloscope sur le
+   GPIO avant le RC : activité à ~5,6 MHz).
+3. Essayer une autre entrée du DAC, un autre câble court.
+4. Le stream doit être **MP3** : un flux AAC (mont `-hifi.aac` de FIP) ne
+   produit aucun son. Regarder `sample_rate` dans `/api/state` : s'il vaut 0,
+   rien n'est décodé.
+
+## Ça joue mais ça coupe toutes les 30 s
+- `underruns` qui monte dans l'interface : le WiFi ne tient pas le débit.
+  Augmenter `CONFIG_WEBRADIO_PCM_BUFFER_KB` (256 Ko → 1,5 s), rapprocher la
+  box, ou choisir le mont MP3 128 kb/s plutôt que du 320 kb/s.
+- `reconnects` qui monte : coupures TCP. Vérifier que ce n'est pas le routeur
+  qui coupe les connexions longues inactives (le flux est actif, donc rare).
+
+## « connexion impossible »
+- L'URL doit être un **mont de flux**, pas une page web.
+- `.m3u8` (HLS) n'est pas supporté : prendre l'URL directe.
+- HTTPS : `CONFIG_WEBRADIO_HTTP_TLS=y` doit être actif et il faut ~70 Ko de
+  tas libre. Sur un C3 saturé, préférer `http://`.
+
+## L'interface web ne répond pas
+- Mode AP : se connecter à `WebRadio-Setup`, aller sur <http://192.168.4.1>.
+- Après 10 échecs de connexion WiFi, la carte bascule d'elle-même en mode AP.
+- `POST /api/wifi/reset` efface les identifiants (puis redémarrer).
+
+## Le son est trop faible / saturé
+Le volume est appliqué en numérique sur du 16 bits. À 100 %, aucun gain n'est
+appliqué (0 dB) : si c'est encore faible, c'est le niveau de la station.
+À moins de 20 %, la résolution se dégrade : préférer baisser le volume sur
+l'ampli.
