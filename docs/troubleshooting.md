@@ -33,6 +33,37 @@
 - HTTPS : `CONFIG_WEBRADIO_HTTP_TLS=y` doit être actif et il faut ~70 Ko de tas
   libre. Si la mémoire manque, préférer un flux `http://`.
 
+## `Image length ... doesn't fit in partition length ...` / `Factory app partition is not bootable`
+Le binaire (1,09 Mo) ne rentre pas dans la partition d'application **d'1 Mo**
+du tableau de partitions par défaut d'ESP-IDF : le projet n'utilise pas le
+tableau fourni (`partitions_16mb.csv`, deux slots OTA de 4 Mo).
+
+Cause : un `sdkconfig` existe déjà sans `CONFIG_PARTITION_TABLE_CUSTOM=y`.
+`sdkconfig.defaults` n'est lu qu'à la **création** de `sdkconfig`, donc le
+tableau par défaut est resté en place.
+
+```
+grep -E "PARTITION_TABLE|ESPTOOLPY_FLASHSIZE" sdkconfig
+# attendu : CONFIG_PARTITION_TABLE_CUSTOM=y
+#           CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_16mb.csv"
+#           CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+```
+
+Correctif (le plus sûr, à faire après chaque changement de branche/target) :
+
+```sh
+rm sdkconfig
+idf.py set-target esp32s3
+idf.py build
+```
+
+Ou, à la main : `idf.py menuconfig` → *Partition Table* → *Custom partition
+table CSV* → `partitions_16mb.csv`, puis *Serial flasher config* → *Flash size*
+→ 16 MB.
+
+Après un changement de tableau, flasher avec `idf.py -p PORT erase-flash` une
+première fois : les offsets (NVS, otadata) ont bougé.
+
 ## `max_open_sockets is too large` / `ESP_ERR_INVALID_ARG` au démarrage
 `esp_http_server` réserve **3 sockets internes** (écoute TCP + 2 messages de
 contrôle UDP) et refuse de démarrer si
