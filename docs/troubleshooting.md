@@ -33,6 +33,15 @@
 - HTTPS : `CONFIG_WEBRADIO_HTTP_TLS=y` doit être actif et il faut ~70 Ko de tas
   libre. Si la mémoire manque, préférer un flux `http://`.
 
+## `max_open_sockets is too large` / `ESP_ERR_INVALID_ARG` au démarrage
+`esp_http_server` réserve **3 sockets internes** (écoute TCP + 2 messages de
+contrôle UDP) et refuse de démarrer si
+`max_open_sockets + 3 > CONFIG_LWIP_MAX_SOCKETS`. Le réglage livré est
+`max_open_sockets = 6` (dans `web_server.c`) et `CONFIG_LWIP_MAX_SOCKETS = 16`,
+ce qui laisse la place au flux radio, au DNS et à mDNS.
+Si vous baissez `CONFIG_LWIP_MAX_SOCKETS`, baissez aussi `max_open_sockets`
+(maximum utile : `LWIP_MAX_SOCKETS - 3`).
+
 ## L'interface web ne répond pas
 - Mode AP : se connecter à `WebRadio-Setup`, aller sur <http://192.168.4.1>.
 - Après 10 échecs de connexion WiFi, la carte bascule d'elle-même en mode AP.
