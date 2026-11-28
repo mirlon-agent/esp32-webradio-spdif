@@ -10,8 +10,8 @@
 | 1 × RCA femelle | ou fiche RCA de câble |
 | alim 5 V / 500 mA | USB suffit |
 
-Un ESP32-C3 marche aussi mais sans PSRAM : 400 Ko de SRAM seulement, tampon de
-64 Ko, pas de marge pour le HTTPS.
+Cible unique : `esp32s3`. Une carte C3 ne conviendrait pas (400 Ko de SRAM, pas
+de PSRAM, donc aucune marge pour le WiFi + TLS + tampon audio).
 
 ## Brochage
 
