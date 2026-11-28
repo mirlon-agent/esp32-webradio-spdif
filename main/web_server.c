@@ -340,6 +340,11 @@ esp_err_t web_server_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.max_uri_handlers = 16;
+    /* esp_http_server reserves 3 extra sockets (listen + 2 control) on top of
+     * max_open_sockets and refuses to start (ESP_ERR_INVALID_ARG) when
+     * max_open_sockets + 3 > CONFIG_LWIP_MAX_SOCKETS.  Six browser clients is
+     * plenty here and leaves room for the radio stream, DNS and mDNS. */
+    cfg.max_open_sockets = 6;
     cfg.lru_purge_enable = true;
     cfg.stack_size = 6144;
 
