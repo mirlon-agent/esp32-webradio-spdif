@@ -99,12 +99,23 @@ Sur macOS le port est `/dev/cu.usbserial-*`, sur Windows `COM3`, etc.
 `Ctrl+]` quitte le moniteur.
 
 `sdkconfig.defaults` contient le profil N16R8 (flash 16 Mo, PSRAM octale,
-partitions OTA de 4 Mo, tampon PCM de 256 Ko) et il est appliqué
-automatiquement au premier `set-target`. Si un `sdkconfig` existe déjà avec
-d'autres réglages et que vous voulez repartir du profil fourni :
+**tableau de partitions `partitions_16mb.csv`**, tampon PCM de 256 Ko) et il est
+appliqué automatiquement — mais **seulement quand `sdkconfig` est créé**.
+
+⚠️ Si un `sdkconfig` existe déjà (build précédent, autre cible, extension VS Code
+configurée avant), les réglages du profil sont ignorés et vous tomberez sur les
+erreurs classiques : `Failed to resolve component 'json'`, `max_open_sockets is
+too large`, ou `Image length 1142576 doesn't fit in partition length 1048576`.
+Le remède est toujours le même :
 
 ```sh
 rm sdkconfig && idf.py set-target esp32s3
+```
+
+Vérification en trois lignes :
+
+```sh
+grep -E "PARTITION_TABLE|ESPTOOLPY_FLASHSIZE|LWIP_MAX_SOCKETS" sdkconfig
 ```
 
 Tests unitaires du codeur S/PDIF (sur l'ordinateur, sans ESP-IDF ni carte) :
