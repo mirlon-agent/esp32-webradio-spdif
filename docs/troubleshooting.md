@@ -20,12 +20,42 @@
    produit aucun son. Regarder `sample_rate` dans `/api/state` : s'il vaut 0,
    rien n'est décodé.
 
+## Coupures fréquentes : par où commencer
+
+L'interface expose deux compteurs qui ne veulent pas dire la même chose :
+
+| Compteur | Sens | Piste |
+|---|---|---|
+| `coupures` (underruns) | le tampon PCM s'est vidé : le réseau n'a pas fourni assez vite | WiFi, débit, tampon |
+| `reconn.` (reconnects) | la connexion TCP a été perdue ou n'a pas répondu | WiFi, routeur, timeouts |
+
+**1. Économie d'énergie WiFi.** Par défaut l'ESP32 fait dormir sa radio entre
+les balises du point d'accès (`WIFI_PS_MIN_MODEM`). Sur un flux audio continu,
+cela se traduit par des paquets accumulés puis livrés en rafale, des trous de
+plusieurs centaines de ms et, à l'occasion, des timeouts TCP. Le firmware force
+désormais `esp_wifi_set_ps(WIFI_PS_NONE)` (`main/wifi.c`) : la radio reste
+éveillée. C'est le premier réglage à vérifier si vous avez réintroduit de
+l'économie d'énergie.
+
+**2. Signal.** `rssi` dans `/api/state` : en dessous de -70 dBm, un flux 128 kb/s
+devient fragile. Rapprocher la carte de la box, ou passer en 2,4 GHz sur un
+canal peu encombré (le 5 GHz n'existe pas sur l'ESP32-S3).
+
+**3. Tampon.** `CONFIG_WEBRADIO_PCM_BUFFER_KB` : 256 Ko ≈ 1,45 s à 48 kHz
+stéréo. Monter à 512 Ko (PSRAM dispo) absorbe des coupures WiFi de 3 s.
+
+**4. Timeout de lecture.** Le client coupe et se reconnecte après 8 s sans
+données (`http_stream_open(..., 8000)` dans `player.c`). Le réduire rend la
+reprise plus rapide mais crée des coupures sur un réseau qui hoquette.
+
+**5. Débit réel.** Un mont 128 kb/s demande ~16 Ko/s une fois les en-têtes
+comptés. Si la carte partage le WiFi avec du streaming vidéo, elle perd.
+
 ## Ça joue mais ça coupe toutes les 30 s
-- `underruns` qui monte dans l'interface : le WiFi ne tient pas le débit.
-  Augmenter `CONFIG_WEBRADIO_PCM_BUFFER_KB` (256 Ko → 1,5 s), rapprocher la
-  box, ou choisir le mont MP3 128 kb/s plutôt que du 320 kb/s.
-- `reconnects` qui monte : coupures TCP. Vérifier que ce n'est pas le routeur
-  qui coupe les connexions longues inactives (le flux est actif, donc rare).
+- `underruns` qui monte sans `reconnects` : le débit arrive trop lentement.
+  Tampon plus gros, signal meilleur, ou mont moins gourmand.
+- `reconnects` qui monte : coupures TCP (voir ci-dessus), ou routeur qui coupe
+  les connexions longues.
 
 ## « connexion impossible »
 - L'URL doit être un **mont de flux**, pas une page web.

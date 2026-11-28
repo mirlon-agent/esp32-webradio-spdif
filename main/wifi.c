@@ -131,6 +131,10 @@ void wifi_init(void)
 
     s_state = WIFI_CONNECTING;
     ESP_ERROR_CHECK(esp_wifi_start());
+    /* Modem sleep makes the radio miss beacons between DTIM intervals: on a
+     * continuous audio stream that shows up as multi-second stalls and TCP
+     * timeouts. The player is mains powered, so keep the radio awake. */
+    esp_wifi_set_ps(WIFI_PS_NONE);
     ESP_LOGI(TAG, "connecting to %s", s_ssid);
 }
 
@@ -158,6 +162,7 @@ esp_err_t wifi_connect(const char *ssid, const char *password, bool save)
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta));
     s_state = WIFI_CONNECTING;
     ESP_ERROR_CHECK(esp_wifi_start());
+    esp_wifi_set_ps(WIFI_PS_NONE);
     return ESP_OK;
 }
 
