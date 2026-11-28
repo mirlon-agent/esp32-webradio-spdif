@@ -2,8 +2,8 @@
 
 [![build](https://github.com/mirlon-agent/esp32-webradio-spdif/actions/workflows/build.yml/badge.svg)](https://github.com/mirlon-agent/esp32-webradio-spdif/actions/workflows/build.yml)
 
-Lecteur de webradios réseau : un ESP32 se connecte au WiFi, télécharge un flux
-MP3 (Icecast/Shoutcast), le décode et le renvoie **sur une seule broche, au
+Lecteur de webradios réseau : un **ESP32-S3** se connecte au WiFi, télécharge un
+flux MP3 (Icecast/Shoutcast), le décode et le renvoie **sur une seule broche, au
 format S/PDIF coaxial (IEC 60958)**, directement dans un DAC, un ampli HC ou une
 entrée numérique de chaîne hi-fi.
 
@@ -22,32 +22,24 @@ Les 13 webradios FIP (dont **FIP Culte**) sont préchargées au premier démarra
 
 ## 1. Matériel
 
-### Le point important : C3 ou S3 ?
+### Carte visée
 
-La demande initiale parlait d'un **ESP32-C3 avec 16 Mo de RAM et 8 Mo de PSRAM**.
-Cette combinaison n'existe pas : l'ESP32-C3 n'a **aucune interface PSRAM** et
-seulement **400 Ko de SRAM** interne. Un module « 16 Mo de flash + 8 Mo de
-PSRAM » est un **ESP32-S3-WROOM-1-N16R8**.
+**ESP32-S3-WROOM-1-N16R8** — 16 Mo de flash et 8 Mo de PSRAM *octale*. C'est le
+module de la plupart des cartes de dev « ESP32-S3 N16R8 » (DevKitC-1, YD-ESP32-S3,
+etc.).
 
-Le firmware est écrit pour les deux cibles :
+- 8 Mo de PSRAM : les tampons audio (256 Ko) et la pile TLS y sont placés, ce qui
+  laisse la SRAM interne au WiFi et au décodeur.
+- 16 Mo de flash : deux partitions OTA de 4 Mo plus 1 Mo de réserve.
+- Cible unique du projet : `esp32s3`. Le C3 n'est pas supporté (pas de PSRAM,
+  aucun intérêt ici).
 
-| | ESP32-S3 (recommandé) | ESP32-C3 |
-|---|---|---|
-| RAM utile | 512 Ko interne + 8 Mo PSRAM | 400 Ko interne, pas de PSRAM |
-| Tampon anti-coupure | 256 Ko (≈1,5 s) | 64 Ko (≈0,37 s) |
-| Horloge I2S | PLL 160/240 MHz, diviseur fractionnaire | idem |
-| Verdict | confortable | fonctionne, mais peu de marge |
-
-Ce qui coûte de la mémoire : la pile TLS (~70 Ko par connexion HTTPS) et le
-décodeur MP3 (~20 Ko). En HTTP simple et MP3, un C3 suffit ; en HTTPS, la marge
-devient mince. **Le S3 est donc la cible par défaut.**
-
-Flash : 4 Mo minimum (deux partitions OTA de 1,875 Mo). 16 Mo laissent de la
-place pour plus tard.
+Pour un module à PSRAM *quad* (N8R2, N16R2…), passer `CONFIG_SPIRAM_MODE_QUAD=y`
+et `CONFIG_SPIRAM_MODE_OCT=n`, sinon la carte redémarre en boucle.
 
 ### Broches par défaut
 
-| Fonction | GPIO (S3 et C3) | Remarque |
+| Fonction | GPIO | Remarque |
 |---|---|---|
 | Sortie S/PDIF | **GPIO 4** | une seule broche, 5,6 MHz |
 | Bouton précédent | GPIO 5 | vers GND, actif bas |
@@ -57,6 +49,8 @@ place pour plus tard.
 Tout est modifiable dans `idf.py menuconfig` → *WebRadio S/PDIF*. Les boutons se
 désactivent (`CONFIG_WEBRADIO_BUTTONS`). Sur une carte nue, les entrées ont un
 pull-up interne : rien ne flotte, aucun bouton n'est « appuyé ».
+
+À éviter sur S3 : 19/20 (USB), 26–32 (flash/PSRAM octale), 0/3/45/46 (strapping).
 
 ### Câblage de la sortie coaxiale
 
@@ -80,43 +74,77 @@ biphase (qui, lui, n'est pas centré sur 0 V).
   du marché verrouillent sans problème. Pour une vraie sortie, ajouter un
   transformateur d'isolement 1:1 (type SC944-05) en série : cela met aussi fin
   aux boucles de masse.
-- Variante optique : la même broche attaque un émetteur TOSLINK (PLT133/T8) à
-  la place du réseau RC — isolation galvanique gratuite.
 
-Brancher la sortie sur une entrée coaxiale d'ampli ou de DAC, pas sur une entrée
-analogique.
+Détails, variante optique TOSLINK et liste de courses : [docs/hardware.md](docs/hardware.md).
 
 ---
 
 ## 2. Compiler et flasher
 
-Prérequis : ESP-IDF **v5.2 ou plus récent** (testé avec v5.5.6).
+Prérequis : **ESP-IDF v5.2 ou plus récent** (validé avec v5.5.6) et une carte
+ESP32-S3 en USB. Le projet cible `esp32s3` uniquement.
+
+### 2.1 En ligne de commande
 
 ```sh
-. $IDF_PATH/export.sh
+. $IDF_PATH/export.sh          # Windows : %IDF_PATH%\export.bat
 
-idf.py set-target esp32s3          # ou esp32c3
-idf.py menuconfig                  # broches, WiFi, taille des tampons
+idf.py set-target esp32s3      # à faire une seule fois
+idf.py menuconfig              # broches, WiFi, taille des tampons (optionnel)
 idf.py build
 idf.py -p /dev/ttyUSB0 flash monitor
 ```
 
-Les réglages par défaut sont répartis en trois fichiers, appliqués
-automatiquement par `idf.py set-target` :
+Sur macOS le port est `/dev/cu.usbserial-*`, sur Windows `COM3`, etc.
+`Ctrl+]` quitte le moniteur.
 
-- `sdkconfig.defaults` : commun (FreeRTOS 1 kHz, tas, TLS, HTTP) ;
-- `sdkconfig.defaults.esp32s3` : S3-N16R8, flash 16 Mo, PSRAM octale, tampon
-  256 Ko ;
-- `sdkconfig.defaults.esp32c3` : C3, flash 4 Mo, tampon 64 Ko.
+`sdkconfig.defaults` contient le profil N16R8 (flash 16 Mo, PSRAM octale,
+partitions OTA de 4 Mo, tampon PCM de 256 Ko) et il est appliqué
+automatiquement au premier `set-target`. Si un `sdkconfig` existe déjà avec
+d'autres réglages et que vous voulez repartir du profil fourni :
 
-Pour un module à PSRAM *quad* (N8R2, N16R2…), passer `CONFIG_SPIRAM_MODE_QUAD=y`
-et `CONFIG_SPIRAM_MODE_OCT=n`, sinon la carte redémarre en boucle.
+```sh
+rm sdkconfig && idf.py set-target esp32s3
+```
 
-Tests unitaires du codeur S/PDIF (sur l'ordinateur, sans ESP-IDF) :
+Tests unitaires du codeur S/PDIF (sur l'ordinateur, sans ESP-IDF ni carte) :
 
 ```sh
 ./test/run_host_tests.sh
 ```
+
+### 2.2 Depuis VS Code
+
+1. **Installer l'extension** `ESP-IDF` (éditeur : Espressif Systems) dans VS Code.
+2. **Configurer l'environnement** : `Ctrl+Shift+P` → **ESP-IDF: Configure ESP-IDF
+   extension**.
+   - *Express* : l'extension télécharge ESP-IDF et les outils (le plus simple).
+   - *Use existing setup* : si ESP-IDF est déjà installé, indiquer le dossier
+     ESP-IDF (ex. `~/esp/esp-idf`), le dossier d'outils (`~/.espressif`) et
+     l'interpréteur Python du venv ESP-IDF.
+   - Sur Windows, l'installeur ESP-IDF fourni par Espressif fait la même chose.
+3. **Ouvrir le projet** : `File > Open Folder…` sur le dossier du dépôt.
+4. **Choisir la cible** : dans la barre d'état en bas, cliquer sur l'icône de puce
+   (ou `Ctrl+Shift+P` → **ESP-IDF: Set Espressif Device Target**) et choisir
+   `esp32s3`. Équivalent terminal : `idf.py set-target esp32s3`.
+5. **Régler les options** (facultatif) : `Ctrl+Shift+P` → **ESP-IDF: SDK
+   Configuration Editor (menuconfig)** → section *WebRadio S/PDIF*.
+6. **Compiler** : icône engrenage dans la barre d'état, ou `Ctrl+Shift+P` →
+   **ESP-IDF: Build your project** (`Ctrl+E B`).
+7. **Choisir le port série** : barre d'état, à côté de l'icône de prise (sur
+   Linux, ajouter l'utilisateur au groupe `dialout` et se reconnecter).
+8. **Flasher puis surveiller** : `Ctrl+Shift+P` → **ESP-IDF: Build, Flash and
+   Start a Monitor on your device** — ou séparément ⚡ *Flash* puis 📺 *Monitor*.
+   Débit 460800 bauds pour le flash, 115200 pour le moniteur.
+
+À savoir :
+
+- L'extension écrit `sdkconfig`, `compile_commands.json` et un dossier `.vscode/`
+  à la première compilation ; ils sont déjà dans `.gitignore`.
+- Si vous aviez déjà compilé pour une autre cible, `ESP-IDF: Full Clean` puis
+  re-sélection de `esp32s3` évite les erreurs de cache.
+- Les commandes `idf.py` restent disponibles dans le terminal intégré après
+  configuration de l'extension.
 
 ---
 
@@ -135,9 +163,7 @@ configuration** :
 La carte redémarre sa connexion. Ensuite l'interface est sur
 `http://webradio.local` (mDNS) ou sur l'IP affichée dans le moniteur série.
 
-Alternative sans interface : `idf.py menuconfig` ne stocke pas le WiFi, mais on
-peut passer par l'API (voir plus bas) ou `idf.py -p … erase-flash` pour
-repartir de zéro.
+Pour repartir de zéro : `idf.py -p PORT erase-flash` puis reflasher.
 
 ### Écouter
 
@@ -181,6 +207,14 @@ curl -X POST http://webradio.local/api/play -d '{"id":1}'
 curl http://webradio.local/api/state
 ```
 
+Un petit client en ligne de commande est fourni :
+
+```sh
+./tools/ctl.sh http://webradio.local list
+./tools/ctl.sh http://webradio.local play 2
+./tools/ctl.sh http://webradio.local add "Radio Nova" http://…
+```
+
 ---
 
 ## 4. Comment ça marche
@@ -207,20 +241,20 @@ Voir [docs/architecture.md](docs/architecture.md) pour le détail, et
 
 Honnêtement :
 
-- ✅ **Compile et lie** pour `esp32s3` et `esp32c3` (ESP-IDF v5.5.6), avec les
-  tailles de partitions fournies.
+- ✅ **Compile et lie** pour `esp32s3` (ESP-IDF v5.5.6), en local et dans
+  GitHub Actions, avec le profil de partitions fourni (1,10 Mo sur 4 Mo).
 - ✅ **Codeur S/PDIF testé sur l'ordinateur** (`test/run_host_tests.sh`) :
   convention biphase recoupée avec une implémentation de référence connue,
   aller-retour encodage → décodage indépendant (échantillons, parité,
-  préambules, bloc de 192 trames, bits de fréquence d'échantillonnage).
-- ⚠️ **Pas encore validé sur une carte réelle** : le matériel n'était pas
-  disponible au moment de l'écriture. Les points à surveiller au premier
-  essai : la broche S/PDIF choisie (elle doit être libre, non strapping), le
-  circuit RC d'atténuation, et le verrouillage du DAC à 44,1 kHz.
-- ⚠️ **Horloge** : ni le S3 ni le C3 n'ont d'APLL ; les 5,6448 MHz sont obtenus
-  par division fractionnaire de la PLL 160 MHz. Le jitter qui en résulte est
-  très inférieur à la tolérance IEC 60958, mais c'est le premier suspect si un
-  DAC particulier refuse de verrouiller — dans ce cas, tester avec un autre
+  préambules, bloc de 192 trames, bits de fréquence d'échantillonnage), plus les
+  parseurs de playlists et de métadonnées ICY.
+- ⚠️ **Pas encore validé sur une carte réelle** au moment de l'écriture. Les
+  points à surveiller au premier essai : la broche S/PDIF choisie (libre, non
+  strapping), le circuit RC d'atténuation, et le verrouillage du DAC à 44,1 kHz.
+- ⚠️ **Horloge** : l'ESP32-S3 n'a pas d'APLL ; les 5,6448 MHz sont obtenus par
+  division fractionnaire de la PLL 160 MHz. Le jitter qui en résulte est très
+  inférieur à la tolérance IEC 60958, mais c'est le premier suspect si un DAC
+  particulier refuse de verrouiller — dans ce cas, tester avec un autre
   convertisseur avant de soupçonner le code.
 
 ## 6. Pistes

@@ -8,7 +8,7 @@ on:
 
 jobs:
   host-tests:
-    name: S/PDIF encoder unit tests
+    name: S/PDIF encoder and parser unit tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,17 +16,13 @@ jobs:
         run: ./test/run_host_tests.sh
 
   firmware:
-    name: firmware ${{ matrix.target }}
+    name: firmware esp32s3
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [esp32s3, esp32c3]
     steps:
       - uses: actions/checkout@v4
       - name: Build
         uses: espressif/esp-idf-ci-action@v1
         with:
           esp_idf_version: v5.5.6
-          target: ${{ matrix.target }}
+          target: esp32s3
           command: idf.py build

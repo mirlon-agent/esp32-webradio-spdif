@@ -77,10 +77,9 @@ et le codeur est réinitialisé quand la fréquence change.
 
 ### Horloge
 
-Ni le S3 ni le C3 n'ont d'APLL. Le débit est obtenu par division fractionnaire
-de la PLL 160 MHz (ou 240 MHz sur S3), ce qui donne la bonne fréquence moyenne
-avec un jitter de quelques ns, très en dessous de ce qu'un récepteur tolère
-(0,25 UI = ~44 ns).
+L'ESP32-S3 n'a pas d'APLL. Le débit est obtenu par division fractionnaire de la
+PLL 160 MHz (ou 240 MHz), ce qui donne la bonne fréquence moyenne avec un jitter
+de quelques ns, très en dessous de ce qu'un récepteur tolère (0,25 UI = ~44 ns).
 
 ## Flux et latence
 

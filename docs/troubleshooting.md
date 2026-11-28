@@ -3,8 +3,10 @@
 ## La carte redémarre en boucle
 - Module à PSRAM **quad** (N8R2, N16R2) flashé avec le profil octal :
   `CONFIG_SPIRAM_MODE_QUAD=y`, `CONFIG_SPIRAM_MODE_OCT=n`.
-- Module 4 Mo flash mais partitions 16 Mo (ou l'inverse) : vérifier
-  `CONFIG_ESPTOOLPY_FLASHSIZE_*` et `CONFIG_PARTITION_TABLE_CUSTOM_FILENAME`.
+- Flash déclarée 16 Mo alors que le module en a moins : la table de partitions
+  dépasse et le bootloader refuse de démarrer. Vérifier
+  `CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y` (profil N16R8) ou adapter
+  `CONFIG_PARTITION_TABLE_CUSTOM_FILENAME`.
 - `erase-flash` puis reflasher : une NVS corrompue d'un firmware précédent
   bloque le démarrage.
 
@@ -28,8 +30,8 @@
 ## « connexion impossible »
 - L'URL doit être un **mont de flux**, pas une page web.
 - `.m3u8` (HLS) n'est pas supporté : prendre l'URL directe.
-- HTTPS : `CONFIG_WEBRADIO_HTTP_TLS=y` doit être actif et il faut ~70 Ko de
-  tas libre. Sur un C3 saturé, préférer `http://`.
+- HTTPS : `CONFIG_WEBRADIO_HTTP_TLS=y` doit être actif et il faut ~70 Ko de tas
+  libre. Si la mémoire manque, préférer un flux `http://`.
 
 ## L'interface web ne répond pas
 - Mode AP : se connecter à `WebRadio-Setup`, aller sur <http://192.168.4.1>.
