@@ -292,7 +292,7 @@ static void run_stream(uint16_t station_id)
 
     while (!stop_requested()) {
         status_set_state(PLAYER_CONNECTING);
-        esp_err_t err = http_stream_open(&stream, st->url, 5000);
+        esp_err_t err = http_stream_open(&stream, st->url, 8000);
         if (err != ESP_OK) {
             status_set_error(err == ESP_ERR_NOT_SUPPORTED ? "flux HLS non supporte"
                                                           : "connexion impossible");

@@ -234,8 +234,12 @@ Voir [docs/architecture.md](docs/architecture.md) pour le détail, et
 [docs/troubleshooting.md](docs/troubleshooting.md) en cas de problème. En résumé :
 
 - **Sortie S/PDIF** : l'I2S est configuré avec deux slots de 32 bits à
-  `2 × fs`, soit une horloge de bits de `128 × fs` (5,6448 MHz à 44,1 kHz) —
-  exactement le débit des cellules d'un flux IEC 60958. Chaque échantillon est
+  `2 × fs`, soit une horloge de bits de `128 × fs` — exactement le débit des
+  cellules d'un flux IEC 60958. La fréquence suit celle du flux, pas une valeur
+  figée : les monts MP3 de FIP sont en **48 kHz** (128 kb/s, MPEG1 layer III),
+  ce qui donne 6,144 MHz ; un flux 44,1 kHz donnerait 5,6448 MHz. Le bit de
+  *channel status* qui annonce la fréquence (bits 20-23) est mis à jour à chaque
+  changement, sinon certains DAC refusent de verrouiller. Chaque échantillon est
   transformé en 4 mots de 32 bits (code biphase-mark, préambules X/Y/Z, bit de
   parité, bloc de *channel status* de 192 trames) et poussé dans le DMA. Aucune
   broche BCLK/WS n'est nécessaire.
